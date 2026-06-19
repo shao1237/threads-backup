@@ -143,15 +143,25 @@ async function runBatch(batch: BatchInput, childLog: Log): Promise<void> {
 
 // Main execution with proper error handling
 try {
-    // Initialize Apify Actor
-    await Actor.init();
+ // Initialize Apify Actor
+ await Actor.init();
 
-    // Get input
-    const input = await Actor.getInput<ActionInput>();
-
-    if (!input) {
-        throw new Error('Input is required');
-    }
+ // Get input from Actor.getInput() (reads from storage/key_value_stores/default/INPUT.json)
+ // Fall back to THREADS_URL env var for backward compatibility
+ const actorInput = await Actor.getInput() as Record<string, any> | null;
+ 
+ let input: ActionInput;
+ if (actorInput && actorInput.action) {
+   input = actorInput as ActionInput;
+ } else if (process.env.THREADS_URL) {
+   input = {
+     action: 'post',
+     postUrl: process.env.THREADS_URL,
+     proxyConfiguration: { useApifyProxy: true }
+   };
+ } else {
+   throw new Error('No input provided. Set INPUT.json or THREADS_URL env var');
+ }
 
     const batch = input as BatchInput;
     const isBatch =

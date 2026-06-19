@@ -39,6 +39,22 @@ export async function extractPostsFromPage(page: Page, maxItems = Infinity): Pro
         const href = await link.getAttribute('href').catch(() => null);
         if (!href) continue;
 
+        const isRelatedRecommendation = await link.evaluate((linkEl) => {
+            const main = document.querySelector('div[role="main"]') || document.body;
+            const markerElements = main.querySelectorAll('h1, h2, h3, div[dir="auto"], span[dir="auto"]');
+
+            for (const marker of markerElements) {
+                const text = marker.textContent?.trim();
+                if (text !== '相關串' && text !== 'Related threads') continue;
+
+                return Boolean(marker.compareDocumentPosition(linkEl) & Node.DOCUMENT_POSITION_FOLLOWING);
+            }
+
+            return false;
+        }).catch(() => false);
+
+        if (isRelatedRecommendation) continue;
+
         // Extract post ID from URL
         const match = href.match(/\/@([^/]+)\/post\/([A-Za-z0-9_-]+)/);
         if (!match) continue;
